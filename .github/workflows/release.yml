@@ -10,8 +10,25 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            archive: tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: zip
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            archive: tar.gz
+    env:
+      ARCHIVE_REPOSITORY: ${{ github.event.repository.name }}
+      ARCHIVE_TAG: ${{ github.ref_name }}
+      ARCHIVE_TARGET: ${{ matrix.target }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -22,21 +39,32 @@ jobs:
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: stable
+          targets: ${{ matrix.target }}
 
       - name: Build
         # This library template intentionally does not commit Cargo.lock.
-        run: cargo build --release
+        run: cargo build --release --target "$ARCHIVE_TARGET"
 
-      - name: Package artifact
-        env:
-          ARCHIVE_REPOSITORY: ${{ github.event.repository.name }}
-          ARCHIVE_TAG: ${{ github.ref_name }}
+      - name: Package (tar.gz)
+        if: matrix.archive == 'tar.gz'
         run: |
           mkdir -p dist
-          archive_name="${ARCHIVE_REPOSITORY}-${ARCHIVE_TAG}-x86_64-unknown-linux-gnu.tar.gz"
-          tar -czf "dist/${archive_name}" -C target/release .
+          archive_name="${ARCHIVE_REPOSITORY}-${ARCHIVE_TAG}-${ARCHIVE_TARGET}.tar.gz"
+          tar -czf "dist/${archive_name}" -C "target/${ARCHIVE_TARGET}/release" .
+          (cd dist && sha256sum "./${archive_name}" > "${archive_name}.sha256")
+
+      - name: Package (zip)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $archive = "dist/${env:ARCHIVE_REPOSITORY}-${env:ARCHIVE_TAG}-${env:ARCHIVE_TARGET}.zip"
+          Compress-Archive -Path "target/${env:ARCHIVE_TARGET}/release/*" -DestinationPath $archive
+          $hash = Get-FileHash $archive -Algorithm SHA256
+          "${env:ARCHIVE_TAG}-${env:ARCHIVE_TARGET}  $($hash.Hash)" |
+            Out-File -Encoding ascii "${archive}.sha256"
 
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.tar.gz --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" --repo "${{ github.repository }}" --generate-notes dist/*

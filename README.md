@@ -71,6 +71,8 @@ before enabling automatic releases in a derived project.
 - `cargo check --tests --benches`
 - `cargo clippy --all-targets --all-features -- -D warnings`
 - `cargo nextest run`
+- `cargo doc --no-deps`
+- `cargo publish --dry-run`
 - `cargo audit`
 - `cargo deny check advisories bans sources`
 - `cargo machete`
