@@ -2,6 +2,8 @@
 name = "rust-project-template"
 version = "0.1.0"
 edition = "2024"
+description = "Template repository for general-purpose Rust projects"
+license = "MIT OR Apache-2.0"
 
 [lib]
 name = "rust_project_template"
