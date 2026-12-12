@@ -15,6 +15,18 @@
 - Protect `main` with required CI checks.
 - Never merge code with failing lint or tests.
 
+## Dependency Updates
+- Dependabot is the standard updater for GitHub repositories:
+  `.github/dependabot.yml` covers `cargo` and `github-actions`, grouped
+  weekly with cooldown.
+- Do not introduce Renovate. For these ecosystems Dependabot provides full
+  coverage with less configuration; a second updater only splits automation
+  and invites duplicate PRs.
+- `rust-toolchain.toml` intentionally floats on `stable` with `rustfmt` and
+  `clippy` components. Dependabot does not update toolchain files; that is
+  by design. An exact compiler pin is a separate explicit decision
+  (reproducibility vs MSRV coverage and upstream divergence), not a default.
+
 ## Test Design and Evidence
 - For a behavior change, name the contract, likely failure modes, and production
   entry points before choosing tests. Assert observable results with an independent
